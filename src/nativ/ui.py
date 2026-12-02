@@ -1,12 +1,12 @@
-"""Gradio interface for submitting and viewing resident requests."""
+"""Gradio chat interface for reporting incidents to the municipality."""
 
 from datetime import datetime
 
 import gradio as gr
 
-from nativ.analysis import AnalysisError, analyze_request
-from nativ.models import IncidentType, MissingField, Request, RequestAnalysis
-
+from nativ.analysis import AnalysisError
+from nativ.conversation import next_turn
+from nativ.models import IncidentType, MissingField, RequestAnalysis
 
 _FIELD_LABELS: dict[MissingField, str] = {
     "address": "כתובת",
@@ -59,26 +59,71 @@ def format_analysis(analysis: RequestAnalysis) -> str:
     return "\n".join(lines)
 
 
-def analyze_text(text: str) -> str:
-    """Submit text for analysis and return its formatted result.
+_DONE_PREFIX = "תודה! הפנייה מוכנה לפתיחה."
+_INCOMPLETE_PREFIX = "לא הצלחתי להשלים את כל הפרטים. הפנייה תועבר לבדיקה של נציג."
+_ERROR_MESSAGE = "ניתוח הפנייה נכשל. נסו שוב מאוחר יותר."
+
+
+def _message_text(content: object) -> str:
+    """Extract plain text from a Gradio chat message content."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, dict):
+        return str(content.get("text", ""))
+    if isinstance(content, list):
+        return " ".join(_message_text(part) for part in content)
+    return ""
+
+
+def current_request_messages(history: list[dict], message: str) -> list[str]:
+    """Return the resident's messages that belong to the request in progress.
+
+    A request ends when the assistant sends a final summary; messages after it
+    start a new request.
 
     Args:
-        text: The free-form request entered by the resident.
+        history: The Gradio chat history, as a list of role/content messages.
+        message: The resident's new message.
 
     Returns:
-        A Hebrew presentation of the analysis result.
+        The resident's messages for the current request, oldest first.
     """
-    request = Request(text=text, received_at=datetime.now().astimezone())
+    resident_messages: list[str] = []
+    for item in history:
+        text = _message_text(item.get("content"))
+        if item.get("role") == "user":
+            resident_messages.append(text)
+        elif text.startswith((_DONE_PREFIX, _INCOMPLETE_PREFIX)):
+            resident_messages = []
+    return [*resident_messages, message]
+
+
+def respond(message: str, history: list[dict]) -> str:
+    """Reply to the resident: a follow-up question or the final summary.
+
+    Args:
+        message: The resident's new message.
+        history: The Gradio chat history so far.
+
+    Returns:
+        The assistant's reply in Hebrew.
+    """
+    resident_messages = current_request_messages(history, message)
     try:
-        return format_analysis(analyze_request(request))
+        turn = next_turn(resident_messages, received_at=datetime.now().astimezone())
     except AnalysisError:
-        return "ניתוח הפנייה נכשל. נסו שוב מאוחר יותר."
+        return _ERROR_MESSAGE
+
+    if turn.question is not None:
+        return turn.question
+    prefix = _DONE_PREFIX if turn.complete else _INCOMPLETE_PREFIX
+    return f"{prefix}\n\n{format_analysis(turn.analysis)}"
 
 
-demo = gr.Interface(
-    fn=analyze_text,
-    inputs=gr.Textbox(label="תיאור המפגע", lines=5, placeholder="תארו את המפגע", rtl=True),
-    outputs=gr.Textbox(label="סיכום הפנייה", lines=7, rtl=True),
+demo = gr.ChatInterface(
+    fn=respond,
+    chatbot=gr.Chatbot(label="נתיב", rtl=True, height=450),
+    textbox=gr.Textbox(placeholder="תארו את המפגע", rtl=True),
     title="דיווח על מפגע",
     flagging_mode="never",
 )
