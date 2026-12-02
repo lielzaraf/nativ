@@ -10,6 +10,15 @@ IncidentType = Literal["lighting", "sanitation", "roads", "water", "parks", "oth
 Urgency = Literal["low", "medium", "high"]
 MissingField = Literal["address", "incident_type", "details"]
 RequestStatus = Literal["open", "closed"]
+Department = Literal[
+    "מחלקת חשמל ותאורה",
+    "מחלקת תברואה",
+    "מחלקת דרכים ותנועה",
+    "תאגיד המים והביוב",
+    "מחלקת גינון ונוף",
+    "השירות הווטרינרי",
+    "מוקד הפיקוח העירוני",
+]
 
 
 @dataclass(frozen=True)
@@ -48,6 +57,7 @@ class StoredRequest(BaseModel):
         status: Whether the request is still open.
         created_at: When the request was opened, in ISO 8601 format.
         reports: The summaries of all resident reports linked to this request.
+        department: The department responsible for the request, if known.
     """
 
     request_id: str
@@ -58,3 +68,4 @@ class StoredRequest(BaseModel):
     status: RequestStatus
     created_at: str
     reports: list[str]
+    department: Department | None = None

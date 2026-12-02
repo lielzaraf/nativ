@@ -1,10 +1,11 @@
-"""Multi-turn intake: ask follow-up questions, check the address, then submit."""
+"""Multi-turn intake: ask follow-up questions, check the address, route, then submit."""
 
 from dataclasses import dataclass
 from datetime import datetime
 
 from nativ.analysis import analyze_request
 from nativ.models import MissingField, Request, RequestAnalysis
+from nativ.routing import RoutingResult, route
 from nativ.storage import check_address
 from nativ.tools import Submission, submit
 
@@ -31,12 +32,14 @@ class TurnResult:
         question: The follow-up question to ask, or None when the intake is over.
         complete: True when no information is missing and the address exists.
         submission: The opened or linked request, when the intake is complete.
+        routing: The responsible department, when the intake is complete.
     """
 
     analysis: RequestAnalysis
     question: str | None
     complete: bool
     submission: Submission | None = None
+    routing: RoutingResult | None = None
 
 
 def combine_messages(resident_messages: list[str]) -> str:
@@ -74,8 +77,12 @@ def next_turn(resident_messages: list[str], received_at: datetime) -> TurnResult
         check = check_address(analysis.address)
         if check.valid:
             analysis = analysis.model_copy(update={"address": check.address})
-            submission = submit(analysis, check.address)
-            return TurnResult(analysis, None, complete=True, submission=submission)
+            routing = route(analysis)
+            department = routing.department if routing else None
+            submission = submit(analysis, check.address, department)
+            return TurnResult(
+                analysis, None, complete=True, submission=submission, routing=routing
+            )
         question = _UNKNOWN_STREET_QUESTION.format(street=check.unknown_street)
 
     return TurnResult(analysis, question if can_ask else None, complete=False)

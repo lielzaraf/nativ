@@ -7,6 +7,7 @@ import gradio as gr
 from nativ.analysis import AnalysisError
 from nativ.conversation import next_turn
 from nativ.models import IncidentType, MissingField, RequestAnalysis
+from nativ.routing import RoutingResult
 from nativ.tools import Submission
 
 _FIELD_LABELS: dict[MissingField, str] = {
@@ -110,6 +111,13 @@ def format_submission(submission: Submission) -> str:
     return f"{_DONE_PREFIX} פתחנו פנייה חדשה, מספר {request_id}."
 
 
+def format_routing(routing: RoutingResult | None) -> str:
+    """Tell the resident which department will handle the request."""
+    if routing is None or routing.department is None:
+        return "נציג המוקד יעביר את הפנייה למחלקה המתאימה."
+    return f"הפנייה הועברה ל{routing.department}."
+
+
 def respond(message: str, history: list[dict]) -> str:
     """Reply to the resident: a follow-up question or the submitted request.
 
@@ -130,7 +138,10 @@ def respond(message: str, history: list[dict]) -> str:
         return turn.question
     if turn.submission is None:
         return f"{_INCOMPLETE_PREFIX}\n\n{format_analysis(turn.analysis)}"
-    return f"{format_submission(turn.submission)}\n\n{format_analysis(turn.analysis)}"
+    return (
+        f"{format_submission(turn.submission)}\n{format_routing(turn.routing)}"
+        f"\n\n{format_analysis(turn.analysis)}"
+    )
 
 
 demo = gr.ChatInterface(

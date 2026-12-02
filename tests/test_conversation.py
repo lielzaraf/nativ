@@ -42,6 +42,7 @@ class NextTurnTests(unittest.TestCase):
         with (
             patch("nativ.conversation.analyze_request", return_value=_analysis()),
             patch("nativ.conversation.submit", return_value="submitted") as submit,
+            patch("nativ.conversation.route", return_value=None),
         ):
             turn = next_turn(["יש נזילה", "הדקל 3"], self.now)
 
@@ -55,6 +56,7 @@ class NextTurnTests(unittest.TestCase):
         with (
             patch("nativ.conversation.analyze_request", return_value=analysis),
             patch("nativ.conversation.submit") as submit,
+            patch("nativ.conversation.route", return_value=None),
         ):
             turn = next_turn(["יש נזילה ברחוב הדקלל 3"], self.now)
 
@@ -66,6 +68,7 @@ class NextTurnTests(unittest.TestCase):
         with (
             patch("nativ.conversation.analyze_request", return_value=analysis),
             patch("nativ.conversation.submit") as submit,
+            patch("nativ.conversation.route", return_value=None),
         ):
             turn = next_turn(["נזילה בשדרות הכרמל 4"], self.now)
 
@@ -89,6 +92,7 @@ class NextTurnTests(unittest.TestCase):
                 "nativ.conversation.analyze_request", return_value=_analysis()
             ) as analyze,
             patch("nativ.conversation.submit"),
+            patch("nativ.conversation.route", return_value=None),
         ):
             next_turn(["יש נזילה גדולה", " הדקל 3 "], self.now)
 

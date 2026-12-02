@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 MODEL = "gemini-3.5-flash-lite"
+EMBEDDING_MODEL = "gemini-embedding-001"
 _BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 _REQUEST_TIMEOUT_SECONDS = 30
 _MAX_RETRIES = 2

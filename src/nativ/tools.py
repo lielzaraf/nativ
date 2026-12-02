@@ -15,7 +15,7 @@ from openai.types.chat import ChatCompletionMessageParam, ChatCompletionToolPara
 
 from nativ import storage
 from nativ.llm import MODEL, get_client
-from nativ.models import RequestAnalysis, StoredRequest
+from nativ.models import Department, RequestAnalysis, StoredRequest
 
 _INSTRUCTIONS = """קיבלת דיווח חדש של תושב ורשימה של פניות פתוחות באותה כתובת.
 קרא לכלי המתאים: אם הדיווח מתאר את אותו מפגע כמו אחת הפניות הפתוחות, גם אם
@@ -126,12 +126,15 @@ def _choose_tool(
     return tool_call.function.name, json.loads(tool_call.function.arguments)
 
 
-def submit(analysis: RequestAnalysis, address: str) -> Submission:
+def submit(
+    analysis: RequestAnalysis, address: str, department: Department | None = None
+) -> Submission:
     """Open a new request or link the report to an open one at the same address.
 
     Args:
         analysis: A complete analysis of the resident's report.
         address: The address after it was checked against the street list.
+        department: The responsible department, saved with a new request.
 
     Returns:
         Whether a request was opened or linked, and which one.
@@ -140,7 +143,7 @@ def submit(analysis: RequestAnalysis, address: str) -> Submission:
 
     def open_request(reason: str) -> Submission:
         request = storage.create_request(
-            address, analysis.incident_type, summary, analysis.urgency
+            address, analysis.incident_type, summary, analysis.urgency, department
         )
         return Submission(action="opened", request=request)
 

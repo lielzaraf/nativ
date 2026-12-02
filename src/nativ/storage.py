@@ -10,7 +10,7 @@ from datetime import datetime
 from functools import cache
 from pathlib import Path
 
-from nativ.models import IncidentType, StoredRequest, Urgency
+from nativ.models import Department, IncidentType, StoredRequest, Urgency
 
 STREETS_PATH = Path("data/streets.csv")
 REQUESTS_PATH = Path("data/requests.json")
@@ -139,6 +139,7 @@ def create_request(
     incident_type: IncidentType | None,
     summary: str,
     urgency: Urgency | None,
+    department: Department | None = None,
     path: Path = REQUESTS_PATH,
 ) -> StoredRequest:
     """Open a new request and save it."""
@@ -153,6 +154,7 @@ def create_request(
         status="open",
         created_at=datetime.now().astimezone().isoformat(timespec="seconds"),
         reports=[summary],
+        department=department,
     )
     _save_requests([*requests, request], path)
     return request

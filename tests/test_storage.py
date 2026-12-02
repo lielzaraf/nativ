@@ -86,7 +86,7 @@ class RequestStorageTests(unittest.TestCase):
 
     def test_new_request_gets_the_next_id_and_is_saved(self) -> None:
         created = storage.create_request(
-            "ביאליק 8", "water", "נזילה", "medium", self.path
+            "ביאליק 8", "water", "נזילה", "medium", path=self.path
         )
 
         self.assertEqual(created.request_id, "N-1003")
