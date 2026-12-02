@@ -38,12 +38,40 @@ class NextTurnTests(unittest.TestCase):
 
         self.assertIn("מה בדיוק הבעיה", turn.question)
 
-    def test_finishes_when_nothing_is_missing(self) -> None:
-        with patch("nativ.conversation.analyze_request", return_value=_analysis()):
+    def test_submits_when_nothing_is_missing(self) -> None:
+        with (
+            patch("nativ.conversation.analyze_request", return_value=_analysis()),
+            patch("nativ.conversation.submit", return_value="submitted") as submit,
+        ):
             turn = next_turn(["יש נזילה", "הדקל 3"], self.now)
 
         self.assertIsNone(turn.question)
         self.assertTrue(turn.complete)
+        self.assertEqual(turn.submission, "submitted")
+        self.assertEqual(submit.call_args.args[1], "הדקל 3")
+
+    def test_misspelled_street_is_corrected_before_submitting(self) -> None:
+        analysis = _analysis().model_copy(update={"address": "רחוב הדקלל 3"})
+        with (
+            patch("nativ.conversation.analyze_request", return_value=analysis),
+            patch("nativ.conversation.submit") as submit,
+        ):
+            turn = next_turn(["יש נזילה ברחוב הדקלל 3"], self.now)
+
+        self.assertEqual(turn.analysis.address, "הדקל 3")
+        self.assertEqual(submit.call_args.args[1], "הדקל 3")
+
+    def test_asks_again_when_street_does_not_exist(self) -> None:
+        analysis = _analysis().model_copy(update={"address": "שדרות הכרמל 4"})
+        with (
+            patch("nativ.conversation.analyze_request", return_value=analysis),
+            patch("nativ.conversation.submit") as submit,
+        ):
+            turn = next_turn(["נזילה בשדרות הכרמל 4"], self.now)
+
+        self.assertIn("שדרות הכרמל", turn.question)
+        self.assertFalse(turn.complete)
+        submit.assert_not_called()
 
     def test_stops_asking_after_max_follow_ups(self) -> None:
         messages = ["יש נזילה"] + ["לא יודעת"] * MAX_FOLLOW_UPS
@@ -56,9 +84,12 @@ class NextTurnTests(unittest.TestCase):
         self.assertFalse(turn.complete)
 
     def test_all_resident_messages_are_sent_to_the_analysis(self) -> None:
-        with patch(
-            "nativ.conversation.analyze_request", return_value=_analysis()
-        ) as analyze:
+        with (
+            patch(
+                "nativ.conversation.analyze_request", return_value=_analysis()
+            ) as analyze,
+            patch("nativ.conversation.submit"),
+        ):
             next_turn(["יש נזילה גדולה", " הדקל 3 "], self.now)
 
         self.assertEqual(analyze.call_args.args[0].text, "יש נזילה גדולה\nהדקל 3")
@@ -83,7 +114,7 @@ class CurrentRequestMessagesTests(unittest.TestCase):
             {"role": "user", "content": "נזילה בהדקל 3"},
             {
                 "role": "assistant",
-                "content": "תודה! הפנייה מוכנה לפתיחה.\n\nכתובת: הדקל 3",
+                "content": "תודה! פתחנו פנייה חדשה, מספר N-1005.\n\nכתובת: הדקל 3",
             },
         ]
 

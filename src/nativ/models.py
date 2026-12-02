@@ -6,10 +6,10 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-
 IncidentType = Literal["lighting", "sanitation", "roads", "water", "parks", "other"]
 Urgency = Literal["low", "medium", "high"]
 MissingField = Literal["address", "incident_type", "details"]
+RequestStatus = Literal["open", "closed"]
 
 
 @dataclass(frozen=True)
@@ -34,3 +34,27 @@ class RequestAnalysis(BaseModel):
     urgency: Urgency | None
     urgency_reason: str | None
     missing_fields: list[MissingField]
+
+
+class StoredRequest(BaseModel):
+    """A municipal service request kept in storage.
+
+    Attributes:
+        request_id: A unique identifier, such as "N-1001".
+        address: The normalized address, such as "הרצל 12".
+        incident_type: The incident category, if known.
+        summary: A short description of the incident.
+        urgency: The urgency level, if known.
+        status: Whether the request is still open.
+        created_at: When the request was opened, in ISO 8601 format.
+        reports: The summaries of all resident reports linked to this request.
+    """
+
+    request_id: str
+    address: str
+    incident_type: IncidentType | None
+    summary: str
+    urgency: Urgency | None
+    status: RequestStatus
+    created_at: str
+    reports: list[str]

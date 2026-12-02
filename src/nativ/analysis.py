@@ -1,23 +1,12 @@
 """Analyze resident requests with Gemini and return structured results."""
 
-import os
-
-import truststore
-
-truststore.inject_into_ssl()
-
-from dotenv import load_dotenv
 from openai import OpenAI, OpenAIError
 from openai.types.chat import ChatCompletionMessageParam
 from pydantic import ValidationError
 
+from nativ.llm import MODEL, get_client
 from nativ.models import Request, RequestAnalysis
 
-
-_REQUEST_TIMEOUT_SECONDS = 30
-_MAX_RETRIES = 2
-_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-_MODEL = "gemini-3.5-flash-lite"
 _GENERIC_ERROR_MESSAGE = "ניתוח הפנייה נכשל. נסו שוב מאוחר יותר."
 _JUNCTION_WORDS = ("צומת", "פינת")
 
@@ -97,29 +86,16 @@ _FEW_SHOT_MESSAGES: list[ChatCompletionMessageParam] = [
     },
 ]
 
-load_dotenv()
-
-_client: OpenAI | None = None
-
 
 class AnalysisError(Exception):
     """Raised when a request cannot be analyzed."""
 
 
 def _get_client() -> OpenAI:
-    global _client
-
-    if _client is None:
-        try:
-            _client = OpenAI(
-                api_key=os.getenv("GEMINI_API_KEY"),
-                base_url=_GEMINI_BASE_URL,
-                timeout=_REQUEST_TIMEOUT_SECONDS,
-                max_retries=_MAX_RETRIES,
-            )
-        except OpenAIError:
-            raise AnalysisError(_GENERIC_ERROR_MESSAGE) from None
-    return _client
+    try:
+        return get_client()
+    except OpenAIError:
+        raise AnalysisError(_GENERIC_ERROR_MESSAGE) from None
 
 
 def analyze_request(request: Request) -> RequestAnalysis:
@@ -142,7 +118,7 @@ def analyze_request(request: Request) -> RequestAnalysis:
 
     try:
         completion = _get_client().chat.completions.parse(
-            model=_MODEL,
+            model=MODEL,
             messages=messages,
             response_format=RequestAnalysis,
             temperature=0,

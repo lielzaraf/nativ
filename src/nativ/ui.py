@@ -7,6 +7,7 @@ import gradio as gr
 from nativ.analysis import AnalysisError
 from nativ.conversation import next_turn
 from nativ.models import IncidentType, MissingField, RequestAnalysis
+from nativ.tools import Submission
 
 _FIELD_LABELS: dict[MissingField, str] = {
     "address": "כתובת",
@@ -59,7 +60,7 @@ def format_analysis(analysis: RequestAnalysis) -> str:
     return "\n".join(lines)
 
 
-_DONE_PREFIX = "תודה! הפנייה מוכנה לפתיחה."
+_DONE_PREFIX = "תודה!"
 _INCOMPLETE_PREFIX = "לא הצלחתי להשלים את כל הפרטים. הפנייה תועבר לבדיקה של נציג."
 _ERROR_MESSAGE = "ניתוח הפנייה נכשל. נסו שוב מאוחר יותר."
 
@@ -98,8 +99,19 @@ def current_request_messages(history: list[dict], message: str) -> list[str]:
     return [*resident_messages, message]
 
 
+def format_submission(submission: Submission) -> str:
+    """Tell the resident whether a request was opened or the report was linked."""
+    request_id = submission.request.request_id
+    if submission.action == "linked":
+        return (
+            f"{_DONE_PREFIX} כבר קיימת פנייה פתוחה על המפגע הזה (מספר {request_id}). "
+            "צירפנו אליה את הדיווח שלך."
+        )
+    return f"{_DONE_PREFIX} פתחנו פנייה חדשה, מספר {request_id}."
+
+
 def respond(message: str, history: list[dict]) -> str:
-    """Reply to the resident: a follow-up question or the final summary.
+    """Reply to the resident: a follow-up question or the submitted request.
 
     Args:
         message: The resident's new message.
@@ -116,8 +128,9 @@ def respond(message: str, history: list[dict]) -> str:
 
     if turn.question is not None:
         return turn.question
-    prefix = _DONE_PREFIX if turn.complete else _INCOMPLETE_PREFIX
-    return f"{prefix}\n\n{format_analysis(turn.analysis)}"
+    if turn.submission is None:
+        return f"{_INCOMPLETE_PREFIX}\n\n{format_analysis(turn.analysis)}"
+    return f"{format_submission(turn.submission)}\n\n{format_analysis(turn.analysis)}"
 
 
 demo = gr.ChatInterface(
