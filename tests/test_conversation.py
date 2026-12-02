@@ -4,7 +4,8 @@ from unittest.mock import patch
 
 from nativ.conversation import MAX_FOLLOW_UPS, combine_messages, next_turn
 from nativ.models import RequestAnalysis
-from nativ.ui import current_request_messages
+from nativ.routing import RoutingResult
+from nativ.ui import current_request_messages, format_routing
 
 
 def _analysis(*missing: str) -> RequestAnalysis:
@@ -128,6 +129,15 @@ class CurrentRequestMessagesTests(unittest.TestCase):
         history = [{"role": "user", "content": [{"type": "text", "text": "יש נזילה"}]}]
 
         self.assertEqual(current_request_messages(history, "הדקל 3")[0], "יש נזילה")
+
+
+class FormatRoutingTests(unittest.TestCase):
+    def test_department_name_follows_hebrew_grammar(self) -> None:
+        vet = RoutingResult("השירות הווטרינרי", "פגר", [])
+        parks = RoutingResult("מחלקת גינון ונוף", "ספסל", [])
+
+        self.assertEqual(format_routing(vet), "הפנייה הועברה לשירות הווטרינרי.")
+        self.assertEqual(format_routing(parks), "הפנייה הועברה למחלקת גינון ונוף.")
 
 
 if __name__ == "__main__":

@@ -115,7 +115,10 @@ def format_routing(routing: RoutingResult | None) -> str:
     """Tell the resident which department will handle the request."""
     if routing is None or routing.department is None:
         return "נציג המוקד יעביר את הפנייה למחלקה המתאימה."
-    return f"הפנייה הועברה ל{routing.department}."
+    # In Hebrew, "ל" absorbs a leading "ה": "לשירות הווטרינרי", not "להשירות".
+    name = routing.department
+    to_name = f"ל{name[1:]}" if name.startswith("ה") else f"ל{name}"
+    return f"הפנייה הועברה {to_name}."
 
 
 def respond(message: str, history: list[dict]) -> str:
